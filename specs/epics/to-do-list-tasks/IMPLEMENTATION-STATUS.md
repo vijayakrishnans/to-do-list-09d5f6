@@ -10,7 +10,7 @@ request that lands it.
 | TS-1 — Add a task | Shipped | #4 |
 | TS-2 — Mark a task done | Shipped | #5 |
 | TS-3 — Delete a task | Shipped | #6 |
-| TS-4 — Use it on a phone | In review | #7 |
+| TS-4 — Use it on a phone | Shipped | #7 |
 
 ## Departures from the design
 
@@ -211,5 +211,9 @@ and comes back at `sm`.
   read back as `data-todos="3"` and `data-todos="4"` on the running page during
   this check.
 - TS-4 is the milestone's last task, so this pull request is the one that closes
-  **Tasks**. Its row above reads "In review" because that is what it is while the
-  pull request is open; when this pull request lands, that row is "Shipped".
+  **Tasks**. Its row above is the one row in this file that says "Shipped" while
+  its own pull request is still open: the four above it were set to "In review"
+  by their own pull request and corrected by the next one, and TS-4 has no next
+  one — left to be corrected by nobody, the record of a shipped task would have
+  read "In review" for good. The row is written as the pull request that carries
+  it lands, which is this one.
