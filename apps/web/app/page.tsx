@@ -20,9 +20,10 @@ export default function Home() {
         </p>
       </div>
 
+      {/* The page reads top to bottom: add a task here, then the list. */}
       <div className="space-y-3">
-        <TodoList />
         <Form />
+        <TodoList />
       </div>
     </main>
   );
