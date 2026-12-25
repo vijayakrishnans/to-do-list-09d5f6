@@ -8,8 +8,8 @@ request that lands it.
 |---|---|---|
 | TS-0 — Tasks, written down | Shipped | #2 |
 | TS-1 — Add a task | Shipped | #4 |
-| TS-2 — Mark a task done | In review | #5 |
-| TS-3 — Delete a task | Not started | |
+| TS-2 — Mark a task done | Shipped | #5 |
+| TS-3 — Delete a task | In review | #6 |
 | TS-4 — Use it on a phone | Not started | |
 
 ## Departures from the design
@@ -75,6 +75,28 @@ deleting the row above would hand the surviving row the DOM node that used to
 carry someone else's mark, and the page would show a tick the database does not
 have. Nothing in the done-when list would have caught it.
 
+**The delete control is the size TS-4 was going to make it.** `design.md` §8
+gives TS-4 the job of giving the checkbox and the delete control a tap area of
+at least 44×44 CSS pixels, and the plan has TS-4 sizing "the controls TS-1 and
+TS-3 place". TS-3's own entry in the plan asks it to size the delete control to
+be pressed, so the two tasks overlap here, and the delete control now carries
+that target: a square of Tailwind's `h-11 w-11` (2.75rem), with clearance
+(`pl-3`) between the task's words and the control, and `shrink-0` so a long task
+cannot squeeze the target toward its text. Said from the other side: the control
+used to be `p-1 text-3xl`, where the 30px × *was* the target; the box is now
+larger and the glyph inside it smaller. TS-4's own done-when list still holds
+and is still TS-4's to prove — the checkbox's 44×44, the page's padding at phone
+width, and 320px — but if TS-4's diff turns out smaller than the plan implies,
+this is why.
+
+**The delete control is named, and the × is no longer the only thing read.**
+`design.md` says nothing about what a screen reader reads on a row. The tick
+already carried an `aria-label` naming its task; the delete carried the ×
+character and nothing else, so the one control on the page that destroys
+something was the one that did not say what it destroys. The control now reads
+`Delete "…"` with the task's own words — a name a test can assert without
+reading a glyph.
+
 ## Notes
 
 - TS-2 was checked on a running app, not only in tests. The page was served by a
@@ -100,4 +122,20 @@ have. Nothing in the done-when list would have caught it.
   pull request earlier, in TS-1's.
 - TS-1 changes no schema and no deploy: `packages/db`, `infra/` and `intent.yaml`
   were untouched by it.
-- TS-3 and TS-4 have not been built.
+- TS-2's row was corrected in this pull request — TS-3's, #6 — from "In review"
+  to "Shipped": #5 merged as `72c4a6f`.
+- TS-3 was checked on a running app, not only in tests. The local D1 held three
+  tasks; the second one's own delete form was posted against the running
+  `next dev` as the browser posts it — multipart, carrying the form's
+  `$ACTION_ID_…` field and `id=5` — and the render that followed read
+  `data-todos="2"` with "buy milk" and "call mum" in place and in that order,
+  "call mum" still ticked and struck through. Two further refreshes read the
+  same. What is read rather than run is the CSS the control now carries: nothing
+  here lays out a real browser, so the 44×44 is asserted as the classes that set
+  it, exactly as TS-2 asserted the tick's `line-through`, and the resting size
+  of the × inside it is not measured. The delete *action* was already correct
+  before this task — it posts the task's id and names one row — so TS-3's code
+  change is the control, not the query.
+- TS-3 changes no schema and no deploy: `packages/db`, `infra/` and `intent.yaml`
+  were untouched by it. The list's `data-todos` marker is exactly as it was.
+- TS-4 has not been built.
