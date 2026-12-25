@@ -49,6 +49,8 @@ beforeEach(() => {
   tableExists = false;
   nextId = 1;
   calls.length = 0;
+  // Each test counts its own calls to the mocked revalidatePath.
+  vi.clearAllMocks();
 });
 
 describe("lib/turso (the libSQL execute shape over D1)", () => {
@@ -116,12 +118,74 @@ describe("the todo list and its actions", () => {
     tableExists = true;
     const add = new FormData();
     add.set("description", "buy milk");
-    await addTodo(add);
+    await expect(addTodo(add)).resolves.toEqual({ added: true });
     expect(todos).toEqual([{ id: 1, description: "buy milk" }]);
     const remove = new FormData();
     remove.set("id", "1");
     await removeTodo(remove);
     expect(todos).toEqual([]);
     expect(revalidatePath).toHaveBeenCalledWith("/");
+  });
+
+  // TS-1: a typed task shows up in the list, and is still there the next time
+  // the page renders — the list is the database, not something the browser
+  // holds.
+  it("shows a newly added task in the list, on this render and the next", async () => {
+    const { addTodo } = await import("@/app/actions");
+    const { TodoList } = await import("@/app/todo-list");
+    tableExists = true;
+
+    const add = new FormData();
+    add.set("description", "buy milk");
+    await addTodo(add);
+
+    const descriptions = (list: Element) =>
+      (list.props.children as Element[]).map(
+        (i) => (i.props.item as { description: string }).description,
+      );
+
+    const rendered = (await TodoList()) as unknown as Element;
+    expect(rendered.props["data-todos"]).toBe(1);
+    expect(rendered.props.hidden).toBe(false);
+    expect(descriptions(rendered)).toEqual(["buy milk"]);
+
+    // A refresh is another render of the page, which reads the table again.
+    const refreshed = (await TodoList()) as unknown as Element;
+    expect(descriptions(refreshed)).toEqual(["buy milk"]);
+    expect(calls.filter((c) => c.sql === "SELECT * FROM todos")).toHaveLength(2);
+  });
+
+  it("adds nothing for an empty box: no row, and nothing to revalidate", async () => {
+    const { addTodo } = await import("@/app/actions");
+    const { revalidatePath } = await import("next/cache");
+    const { TodoList } = await import("@/app/todo-list");
+    tableExists = true;
+
+    for (const description of ["", "   ", "\t\n "]) {
+      const add = new FormData();
+      add.set("description", description);
+      await expect(addTodo(add)).resolves.toEqual({ added: false });
+    }
+    // A post with no description field at all is the same nothing.
+    await expect(addTodo(new FormData())).resolves.toEqual({ added: false });
+
+    expect(todos).toEqual([]);
+    expect(calls.filter((c) => c.sql.startsWith("INSERT"))).toEqual([]);
+    expect(revalidatePath).not.toHaveBeenCalled();
+
+    const rendered = (await TodoList()) as unknown as Element;
+    expect(rendered.props["data-todos"]).toBe(0);
+  });
+
+  it("stores the description without the spaces around it", async () => {
+    const { addTodo } = await import("@/app/actions");
+    tableExists = true;
+
+    const add = new FormData();
+    add.set("description", "  buy milk  ");
+    await expect(addTodo(add)).resolves.toEqual({ added: true });
+
+    expect(calls.find((c) => c.sql.startsWith("INSERT"))?.args).toEqual(["buy milk"]);
+    expect(todos).toEqual([{ id: 1, description: "buy milk" }]);
   });
 });

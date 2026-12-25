@@ -9,7 +9,11 @@ function Submit() {
   const { pending } = useFormStatus();
 
   return (
-    <button type="submit" aria-disabled={pending} className="sr-only">
+    <button
+      type="submit"
+      aria-disabled={pending}
+      className="shrink-0 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white aria-disabled:opacity-50"
+    >
       Add
     </button>
   );
@@ -18,16 +22,20 @@ function Submit() {
 export function Form() {
   const formRef = useRef<HTMLFormElement>(null);
 
-  formRef.current?.reset();
+  // Emptying the box after an add belongs in the handler: in the body of the
+  // component it was a no-op on the server and a side effect during render on
+  // the client. It happens only when a row was really written, so a refused
+  // post leaves what was typed where it was.
+  const submit = async (formData: FormData) => {
+    const { added } = await addTodo(formData);
+    if (added) formRef.current?.reset();
+  };
 
   return (
     <form
-      action={async (formData) => {
-        await addTodo(formData);
-        formRef.current?.reset();
-      }}
-      className="rounded-md border border-gray-300 p-3 shadow-sm"
       ref={formRef}
+      action={submit}
+      className="flex items-center gap-2 rounded-md border border-gray-300 p-2 pl-3 shadow-sm"
     >
       <input
         id="description"
