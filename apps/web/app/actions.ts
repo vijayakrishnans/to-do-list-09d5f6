@@ -27,6 +27,24 @@ export const addTodo = async (formData: FormData) => {
   return { added: true };
 };
 
+// The tick and the untick are one gesture with two values. The row's checkbox
+// is a real checkbox inside a form carrying the task's id, so a tick posts
+// `done=1` and an untick posts no `done` at all — which is the value the
+// browser gives an unticked box, and the value this reads as 0. Nothing has to
+// compute the opposite of the current state, so a stale page cannot post a
+// tick where an untick was meant (design.md §5).
+//
+// The column's own rule is "0 = not done, anything else = done" (design.md
+// §2), so anything posted under `done` counts as a tick.
+export const setTodoDone = async (formData: FormData) => {
+  await db.execute({
+    sql: "UPDATE todos SET done = ? WHERE id = ?",
+    args: [formData.get("done") === null ? 0 : 1, formData.get("id") as string],
+  });
+
+  revalidatePath("/");
+};
+
 export const removeTodo = async (formData: FormData) => {
   await db.execute({
     sql: "DELETE FROM todos WHERE id = ?",

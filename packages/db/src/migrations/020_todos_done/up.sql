@@ -1,0 +1,14 @@
+-- The todo list's done mark (specs/epics/to-do-list-tasks/design.md §2): a task
+-- is a row, and one more column is all a tick needs. 0 = not done, anything
+-- else = done. SQLite has no boolean, so this is an integer with a default —
+-- which also means every row already stored reads as "not done" with no
+-- backfill, and a Worker built before the epic keeps working against a
+-- migrated database (design.md §3).
+--
+-- SQLite has no `ADD COLUMN IF NOT EXISTS`, so this is the first migration
+-- that is not idempotent on its own: applying it twice is an error, not a
+-- no-op. Nothing re-applies it — the runner records what it applied in
+-- `_migrations_applied`, and `tooling/migrations/local.mjs` keeps the same
+-- ledger against wrangler's local D1 for the same reason.
+-- Owner: app
+ALTER TABLE todos ADD COLUMN done INTEGER NOT NULL DEFAULT 0;

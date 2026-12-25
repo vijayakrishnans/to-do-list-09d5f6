@@ -20,7 +20,8 @@ desired-state repo.
 - **`packages/db`** — the schema as migrations (`src/migrations/*/up.sql`,
   listed with their checksums in `src/manifest.ts`) and the runner that
   applies them to D1 over the REST API, recording each in a
-  `_migrations_applied` table.
+  `_migrations_applied` table. `tooling/migrations/local.mjs` keeps the same
+  ledger against wrangler's local D1, so the local apply is re-runnable too.
 - **`infra/db-migrate`** — runs that runner per environment: it plans offline
   on a pull request and applies on a merge, finding the database through
   `WIRING_CLOUDFLARE_D1`.
@@ -129,8 +130,8 @@ orun integrations list --org <ws> --json && orun cloud check --org <ws>
 | task | how |
 |---|---|
 | change the site | edit `apps/web/app/` (its name and source link: `apps/web/lib/site.ts`), merge |
-| change the schema | add `packages/db/src/migrations/<NNN>_<name>/up.sql` (idempotent: `IF NOT EXISTS`), list it in `src/manifest.ts`, `pnpm --filter @saas/db run manifest:fix`, merge — db-migrate applies it before the site redeploys |
-| try the schema locally | `pnpm --filter @app/web db:migrate:local` applies every migration to wrangler's local D1 |
+| change the schema | add `packages/db/src/migrations/<NNN>_<name>/up.sql`, list it in `src/manifest.ts`, `pnpm --filter @saas/db run manifest:fix`, merge — db-migrate applies it before the site redeploys. Nothing re-applies it: the runner records each migration in `_migrations_applied`, so a migration need not be idempotent on its own (`IF NOT EXISTS` where it costs nothing is still the habit) |
+| try the schema locally | `pnpm --filter @app/web db:migrate:local` applies the pending migrations to wrangler's local D1, keeping the same `_migrations_applied` ledger, so it is re-runnable |
 | deploy a change | merge to `main`; watch the run; failed lanes → `gh run rerun --failed` |
 | deploy by hand | Orunbase's Deploy button, or `gh workflow run ci.yml --ref main -f environment=<env> [-f component=<a,b>]` — the named components (blank: every one) run in that environment as a merge runs them; started off `main` it is refused |
 | redeploy without a change | edit the last line of `apps/web/component.yaml` (`# orun: redeploy <reason> <stamp>`) and merge — it is a deploy trigger, nothing reads it |
