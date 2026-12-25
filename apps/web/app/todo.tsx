@@ -17,22 +17,41 @@ export function Todo({ item }: { item: TodoItem }) {
           not, which `setTodoDone` reads as 0 — so ticking and unticking are the
           same post with different bodies. Submitting it as it changes is what
           needs the page's JavaScript; the post itself is the form's. */}
-      <form action={setTodoDone} className="flex w-full items-center space-x-3">
+      <form action={setTodoDone} className="flex min-w-0 flex-1 items-center space-x-3">
         <input type="hidden" name="id" value={item.id} />
-        <input
-          type="checkbox"
-          name="done"
-          value="1"
-          defaultChecked={item.done}
-          onChange={(event) => event.currentTarget.form?.requestSubmit()}
-          aria-label={
+        {/* The tap area is the label, not the glyph: a square of 44×44 CSS
+            pixels (Tailwind's 11 is 2.75rem) around a box the size of a box, so
+            a thumb has something to land on without the row growing a huge
+            checkbox. Pressing anywhere in it toggles the box, which is what
+            submits the form above (design.md §8). `shrink-0` keeps the target
+            at its size when a long task takes the row's width. */}
+        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            name="done"
+            value="1"
+            defaultChecked={item.done}
+            onChange={(event) => event.currentTarget.form?.requestSubmit()}
+            aria-label={
+              item.done
+                ? `Mark "${item.description}" as not done`
+                : `Mark "${item.description}" as done`
+            }
+            className="h-5 w-5 accent-gray-900"
+          />
+        </label>
+        {/* The words wrap. A task is free text and can be one long unbroken
+            word — a URL, a filename — and a flex item is as wide as its content
+            unless it is told it may be narrower: without `min-w-0` the row
+            would be as wide as that word and the page would scroll sideways at
+            phone width. `break-words` is what lets the word itself break. */}
+        <span
+          className={
             item.done
-              ? `Mark "${item.description}" as not done`
-              : `Mark "${item.description}" as done`
+              ? "min-w-0 break-words text-gray-400 line-through"
+              : "min-w-0 break-words"
           }
-          className="h-4 w-4 shrink-0 accent-gray-900"
-        />
-        <span className={item.done ? "text-gray-400 line-through" : undefined}>
+        >
           {item.description}
         </span>
       </form>
