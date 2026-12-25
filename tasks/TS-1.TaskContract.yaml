@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: TS-1
+  title: "Add a task"
+spec:
+  goal: "Type a task and it appears at once, waiting for you the next time you come back."
+  affects:
+    - "**"
+  doneWhen:
+    - "A task typed in and added shows up in the list on the page."
+    - "That task is still in the list after the page is refreshed."
+    - "Adding an empty box adds nothing to the list."
+  gates: []
