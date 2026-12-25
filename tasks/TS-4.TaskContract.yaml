@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: TS-4
+  title: "Use it on a phone"
+spec:
+  goal: "The whole list is comfortable to read and use on a phone, not just on a big screen."
+  affects:
+    - "**"
+  doneWhen:
+    - "The app is a single page with no other page to navigate to."
+    - "At phone width the page does not scroll sideways."
+    - "Adding, ticking off and deleting a task all work at phone width."
+  gates: []

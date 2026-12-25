@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: TS-2
+  title: "Mark a task done"
+spec:
+  goal: "Tick a task off and the list remembers it, so you can see what is left to do."
+  affects:
+    - "**"
+  doneWhen:
+    - "Ticking a task's checkbox marks it done on the page."
+    - "The task is still marked done after the page is refreshed."
+    - "Unticking a task clears the done mark and it stays cleared after a refresh."
+  gates: []

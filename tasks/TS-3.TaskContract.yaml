@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: TS-3
+  title: "Delete a task"
+spec:
+  goal: "Clear tasks you no longer need, so the list only holds what is still on it."
+  affects:
+    - "**"
+  doneWhen:
+    - "Deleting a task removes it from the list on the page."
+    - "The deleted task is still gone after the page is refreshed."
+    - "Deleting one task leaves every other task in place."
+  gates: []
