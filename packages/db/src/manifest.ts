@@ -26,5 +26,14 @@ export const manifest: MigrationManifest = {
       description:
         "The todos table — id INTEGER PRIMARY KEY AUTOINCREMENT, description TEXT NOT NULL — as the upstream template created it on first use",
     },
+    {
+      id: "020_todos_done",
+      context: "app",
+      path: "020_todos_done/up.sql",
+      checksum:
+        "82d01b25c22a83e6e482b07cd0dc6e90bdfd4d9746fa4994def29a2634743890",
+      description:
+        "The done mark — done INTEGER NOT NULL DEFAULT 0, 0 = not done — additive with a default, so every row already stored reads as not done",
+    },
   ],
 };

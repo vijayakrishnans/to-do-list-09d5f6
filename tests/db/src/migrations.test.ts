@@ -66,6 +66,14 @@ describe("the migration manifest (packages/db)", () => {
     );
   });
 
+  it("adds the done mark as a column with a default, not as a rewrite of 010", () => {
+    const sql = readFileSync(path.join(migrationsDir, "020_todos_done/up.sql"), "utf8");
+    expect(sql).toContain("ALTER TABLE todos ADD COLUMN done INTEGER NOT NULL DEFAULT 0;");
+    // An applied migration's checksum is immutable, so `done` gets its own
+    // migration rather than an edit to the one that created the table.
+    expect(readFileSync(path.join(migrationsDir, "010_todos/up.sql"), "utf8")).not.toContain("done");
+  });
+
   it("plans every migration as pending offline (a pull request's plan profile)", async () => {
     const result = await runMigrations(manifest, { mode: "plan", migrationsDir, adapter: null });
     expect(result.failed).toBeNull();
@@ -94,11 +102,12 @@ describe("db-migrate apply, over the D1 REST API, into real SQLite", () => {
     const adapter = new D1ApiAdapter("acct", "db-id", "token", fetchImpl);
     const result = await runMigrations(manifest, { mode: "apply", migrationsDir, adapter });
     expect(result.failed).toBeNull();
-    expect(result.applied).toEqual(["000_control_baseline", "010_todos"]);
+    expect(result.applied).toEqual(["000_control_baseline", "010_todos", "020_todos_done"]);
     expect(tables(db)).toEqual(["_migrations_applied", "_migrations_lock", "todos"]);
     expect(db.prepare("SELECT id FROM _migrations_applied ORDER BY id").all().map((r) => r.id)).toEqual([
       "000_control_baseline",
       "010_todos",
+      "020_todos_done",
     ]);
     // The lock is released, and every call was the account's database with the token.
     expect(db.prepare("SELECT * FROM _migrations_lock").all()).toEqual([]);
@@ -110,8 +119,11 @@ describe("db-migrate apply, over the D1 REST API, into real SQLite", () => {
     // The page's own statements (app/actions.ts, app/todo-list.tsx) on that schema.
     db.prepare("INSERT INTO todos (description) VALUES (?)").all("buy milk");
     db.prepare("INSERT INTO todos (description) VALUES (?)").all("ship it");
+    db.prepare("UPDATE todos SET done = ? WHERE id = ?").all(1, "2");
     db.prepare("DELETE FROM todos WHERE id = ?").all("1");
-    expect(db.prepare("SELECT * FROM todos").all().map((r) => ({ ...r }))).toEqual([{ id: 2, description: "ship it" }]);
+    expect(db.prepare("SELECT * FROM todos").all().map((r) => ({ ...r }))).toEqual([
+      { id: 2, description: "ship it", done: 1 },
+    ]);
   });
 
   it("applies nothing twice: a second run skips what the ledger recorded", async () => {
@@ -121,8 +133,31 @@ describe("db-migrate apply, over the D1 REST API, into real SQLite", () => {
     db.prepare("INSERT INTO todos (description) VALUES (?)").all("kept");
     const again = await runMigrations(manifest, { mode: "apply", migrationsDir, adapter });
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(["000_control_baseline", "010_todos"]);
+    expect(again.skipped).toEqual(["000_control_baseline", "010_todos", "020_todos_done"]);
     expect(db.prepare("SELECT description FROM todos").all().map((r) => r.description)).toEqual(["kept"]);
+  });
+
+  // TS-2's done-when, against real SQLite: a row that was there before the
+  // column reads as not done, and the tick writes 1 and reads back as done.
+  it("gives a row that predates the column the default, and keeps a tick", async () => {
+    db.prepare("CREATE TABLE todos(id INTEGER PRIMARY KEY AUTOINCREMENT, description TEXT NOT NULL)").all();
+    db.prepare("INSERT INTO todos (description) VALUES (?)").all("from before");
+
+    const { fetchImpl } = fakeD1(db);
+    const result = await runMigrations(manifest, {
+      mode: "apply",
+      migrationsDir,
+      adapter: new D1ApiAdapter("acct", "db-id", "token", fetchImpl),
+    });
+    expect(result.failed).toBeNull();
+
+    // No backfill was needed: the column's default answers for the old row.
+    expect(db.prepare("SELECT id, description, done FROM todos").all().map((r) => ({ ...r }))).toEqual([
+      { id: 1, description: "from before", done: 0 },
+    ]);
+
+    db.prepare("UPDATE todos SET done = ? WHERE id = ?").all(1, "1");
+    expect(db.prepare("SELECT done FROM todos WHERE id = ?").all("1")).toEqual([{ done: 1 }]);
   });
 
   it("takes a table an older build created on first use as already there", async () => {

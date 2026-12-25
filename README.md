@@ -62,9 +62,11 @@ The schema is `packages/db`'s migrations, not the page's: each
 its checksum, and the `db-migrate` component applies the pending ones to
 each environment's database before the site deploys. To change the schema,
 add a migration (never edit an applied one — its checksum is recorded),
-then `pnpm --filter @saas/db run manifest:fix`. Locally,
-`pnpm --filter @app/web db:migrate:local` applies the same files to
-wrangler's local D1; until it has run, the page says so instead of listing.
+then `pnpm --filter @saas/db run manifest:fix`. Both the deploy and
+`pnpm --filter @app/web db:migrate:local` record what they applied in
+`_migrations_applied` and skip it next time, so a migration is applied once
+whatever it says; until the local one has run, the page says the table is
+missing instead of listing.
 
 ## How it deploys
 
