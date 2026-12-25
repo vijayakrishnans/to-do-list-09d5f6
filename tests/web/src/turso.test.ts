@@ -288,4 +288,111 @@ describe("the todo list and its actions", () => {
     // in the database.
     expect(revalidatePath).toHaveBeenCalledWith("/");
   });
+
+  // TS-3: a delete removes exactly the task it names. The statement is keyed by
+  // the id the row's own form posted, so no other row can be caught by it.
+  it("deletes the task that was deleted, and leaves every other task in place", async () => {
+    const { removeTodo } = await import("@/app/actions");
+    const { TodoList } = await import("@/app/todo-list");
+    const { revalidatePath } = await import("next/cache");
+    tableExists = true;
+    todos = [
+      { id: 1, description: "buy milk", done: 0 },
+      { id: 2, description: "ship it", done: 1 },
+      { id: 3, description: "call mum", done: 0 },
+    ];
+
+    const remove = new FormData();
+    remove.set("id", "2");
+    await removeTodo(remove);
+
+    // One row gone, with its words and its mark; both neighbours as they were,
+    // in the order they were.
+    expect(todos).toEqual([
+      { id: 1, description: "buy milk", done: 0 },
+      { id: 3, description: "call mum", done: 0 },
+    ]);
+    expect(calls.at(-1)).toEqual({ sql: "DELETE FROM todos WHERE id = ?", args: ["2"] });
+    expect(revalidatePath).toHaveBeenCalledWith("/");
+
+    const descriptions = (list: Element) =>
+      (list.props.children as Element[]).map(
+        (i) => (i.props.item as { description: string }).description,
+      );
+
+    // Gone on the render that follows the delete.
+    const rendered = (await TodoList()) as unknown as Element;
+    expect(rendered.props["data-todos"]).toBe(2);
+    expect(descriptions(rendered)).toEqual(["buy milk", "call mum"]);
+
+    // And still gone after a refresh — another render, reading the table again.
+    const refreshed = (await TodoList()) as unknown as Element;
+    expect(descriptions(refreshed)).toEqual(["buy milk", "call mum"]);
+    expect(calls.filter((c) => c.sql === "SELECT * FROM todos")).toHaveLength(2);
+  });
+
+  it("removes one task per post, and reads back exactly that many", async () => {
+    const { removeTodo } = await import("@/app/actions");
+    const { TodoList } = await import("@/app/todo-list");
+    tableExists = true;
+    todos = [
+      { id: 1, description: "buy milk", done: 0 },
+      { id: 2, description: "ship it", done: 0 },
+      { id: 3, description: "call mum", done: 0 },
+    ];
+
+    const remove = new FormData();
+    remove.set("id", "1");
+    await removeTodo(remove);
+
+    // One post, one row: not the table, and not nothing.
+    expect(todos).toHaveLength(2);
+    const rendered = (await TodoList()) as unknown as Element;
+    expect(rendered.props["data-todos"]).toBe(2);
+    const descriptions = (rendered.props.children as Element[]).map(
+      (i) => (i.props.item as { description: string }).description,
+    );
+    expect(descriptions).toEqual(["ship it", "call mum"]);
+  });
+
+  it("clears the last task too, leaving an empty list and no error", async () => {
+    const { removeTodo } = await import("@/app/actions");
+    const { TodoList } = await import("@/app/todo-list");
+    tableExists = true;
+    todos = [{ id: 1, description: "buy milk", done: 0 }];
+
+    const remove = new FormData();
+    remove.set("id", "1");
+    await removeTodo(remove);
+
+    expect(todos).toEqual([]);
+    const rendered = (await TodoList()) as unknown as Element;
+    expect(rendered.props["data-todos"]).toBe(0);
+    expect(rendered.props.hidden).toBe(true);
+  });
+
+  it("changes nothing for a delete that names no task", async () => {
+    const { removeTodo } = await import("@/app/actions");
+    const { revalidatePath } = await import("next/cache");
+    tableExists = true;
+    todos = [
+      { id: 1, description: "buy milk", done: 0 },
+      { id: 2, description: "ship it", done: 0 },
+    ];
+
+    // An id that is not in the table, and a post with no id at all.
+    const missing = new FormData();
+    missing.set("id", "404");
+    await removeTodo(missing);
+    await removeTodo(new FormData());
+
+    expect(todos).toEqual([
+      { id: 1, description: "buy milk", done: 0 },
+      { id: 2, description: "ship it", done: 0 },
+    ]);
+    // The delete matched nothing, which is not an error — and the page is
+    // re-rendered either way, so a press on a row that is already gone is
+    // never left half-applied.
+    expect(revalidatePath).toHaveBeenCalledWith("/");
+  });
 });

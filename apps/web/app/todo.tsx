@@ -36,8 +36,27 @@ export function Todo({ item }: { item: TodoItem }) {
           {item.description}
         </span>
       </form>
-      <form action={removeTodo}>
-        <button name="id" className="p-1 text-3xl" value={item.id}>
+      {/* The delete control is its own form, so a press here can never post the
+          tick as well, and the only thing it posts is the task's own id — the
+          button's own value, not something carried alongside it (design.md §5).
+          A button inside a form submits by default; saying so is what makes it
+          deliberate rather than incidental.
+
+          It is sized to be pressed and placed away from the task's words: a
+          square target of 44×44 CSS pixels (Tailwind's 11 is 2.75rem), with
+          clearance from the words so that aiming at a task is not aiming at
+          its delete, and `shrink-0` so a long task cannot squeeze the target
+          down toward the text. The × is the only thing here a screen reader
+          would otherwise read — as "×", with no idea which task it clears — so
+          the control is named with the task's own words. */}
+      <form action={removeTodo} className="shrink-0 pl-3">
+        <button
+          type="submit"
+          name="id"
+          value={item.id}
+          aria-label={`Delete "${item.description}"`}
+          className="flex h-11 w-11 items-center justify-center rounded-md text-2xl leading-none text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+        >
           &times;
         </button>
       </form>
